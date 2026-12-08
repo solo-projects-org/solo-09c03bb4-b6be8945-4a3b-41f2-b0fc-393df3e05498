@@ -30,8 +30,16 @@ from pydantic import ValidationError
 
 from . import __version__
 from .native import load_library
-from .schemas import BatchRequest, BatchResponse, CropIn, FrameIn
+from .schemas import (
+    BatchRequest,
+    BatchResponse,
+    CropIn,
+    FrameIn,
+    TrainStepRequest,
+    TrainStepResponse,
+)
 from .service import BatchRejected, process_batch
+from .training import process_train_step
 
 app = FastAPI(
     title="NV12 批量裁窗复判张量服务",
@@ -83,6 +91,8 @@ def root() -> dict[str, Any]:
         "version": __version__,
         "endpoints": {
             "convert": "POST /v1/nv12/batch-crops (JSON base64 or multipart)",
+            "train_step": "POST /v1/train/step (NV12 crops + labels + linear "
+                          "head + lr + K; best-view selection and one float64 SGD)",
             "health": "GET /healthz",
             "docs": "/docs",
         },
@@ -207,3 +217,44 @@ for _path in (
     app.post(_path, response_model=BatchResponse, summary="NV12 批量裁窗转换")(
         _dispatch
     )
+
+
+async def _train_dispatch(request: Request) -> TrainStepResponse:
+    """Single-step training API: old JSON NV12 envelope + per-workpiece
+    labels/initial linear head/lr/micro-batch K -> selected views, loss and
+    the new float64 parameters. JSON only (base64 planes)."""
+    content_type = request.headers.get("content-type", "").lower()
+    if not content_type.startswith("application/json"):
+        raise BatchRejected(
+            "UNSUPPORTED_CONTENT_TYPE",
+            "训练单步接口仅支持 application/json（与 /v1/nv12/batch-crops "
+            "相同的 JSON + base64 平面格式，外加 labels/weights/bias/"
+            "learning_rate/micro_batch_k）",
+            {"content_type": content_type},
+            status_code=415,
+        )
+    try:
+        body = await request.json()
+    except Exception as exc:
+        raise BatchRejected(f"BAD_JSON", f"请求体不是合法 JSON: {exc}",
+                            status_code=400) from exc
+    try:
+        req = TrainStepRequest.model_validate(body)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
+    return process_train_step(req)
+
+
+for _train_path in (
+    "/v1/train/step",
+    "/api/v1/train/step",
+    "/v1/train-step",
+    "/v1/train",
+    "/api/train/step",
+    "/train/step",
+):
+    app.post(
+        _train_path,
+        response_model=TrainStepResponse,
+        summary="单步训练：每件最高分有效视角 + float64 一次 SGD（微批 K）",
+    )(_train_dispatch)

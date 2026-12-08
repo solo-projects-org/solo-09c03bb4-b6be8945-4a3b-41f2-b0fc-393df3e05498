@@ -1,0 +1,12 @@
+# Optional dependencies for the CPU-PyTorch full-batch parity check of the
+# single-step training API (tools/verify_train_parity.py and
+# tests/test_train_torch_parity.py). The FastAPI service itself does NOT
+# import torch and only needs requirements.txt (which includes numpy).
+#
+# Install the CPU wheel (recommended, ~200 MB, no CUDA):
+#   python -m pip install -r requirements-dev.txt
+#   python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+#
+# In the sandbox used for the 2026-12-08 delivery this produced
+# torch==2.15.0+cpu and the parity report reports/train_parity_report.json.
+torch>=2.2

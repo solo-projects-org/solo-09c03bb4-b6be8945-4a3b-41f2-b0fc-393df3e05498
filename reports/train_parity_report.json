@@ -1,0 +1,197 @@
+{
+  "generated_at": "2026-12-08T19:54:19.206242+00:00",
+  "task": "single-step training API vs CPU PyTorch full-batch",
+  "mode": "http:http://127.0.0.1:8000",
+  "threshold_abs": 1e-06,
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.36",
+    "numpy": "2.2.1",
+    "torch": "2.15.0+cpu"
+  },
+  "sample": {
+    "seed": 20261208,
+    "frames": 2,
+    "crops": 9,
+    "workpieces": 5,
+    "crop_shape": [
+      16,
+      16
+    ],
+    "feature_dim": 768,
+    "design": "interleaved A B A C B D D C E; exact ties A@0/2, B@1/4; WP-D crop5 whole-OOB; WP-C crop7 partial-OOB; tf-b stride padding"
+  },
+  "torch_reference": {
+    "loss": 0.6397805881968808,
+    "bias_new": 0.06289272189057062,
+    "gradient_bias": -0.12892721890570613,
+    "selected_crop_indices": [
+      0,
+      1,
+      3,
+      6,
+      8
+    ],
+    "scores": [
+      0.06564794037967185,
+      -0.25746481947053895,
+      0.18009953398247047,
+      -0.33500737156583044,
+      -0.2369242097843881
+    ]
+  },
+  "runs": {
+    "K=1": {
+      "loss_abs_diff": 0.0,
+      "max_weight_abs_diff": 6.938893903907228e-18,
+      "weight_diff_count_gt_threshold": 0,
+      "bias_abs_diff": 1.3877787807814457e-17,
+      "selected_indices_match": true,
+      "selected_api": [
+        0,
+        1,
+        3,
+        6,
+        8
+      ],
+      "selected_torch": [
+        0,
+        1,
+        3,
+        6,
+        8
+      ],
+      "loss_api": 0.6397805881968808,
+      "loss_torch": 0.6397805881968808,
+      "bias_api": 0.06289272189057063,
+      "bias_torch": 0.06289272189057062,
+      "weights_len": 768,
+      "pass": true,
+      "semantic_notes": [],
+      "metrics": {
+        "precision": "float64",
+        "micro_batch_k": 1,
+        "total_crops": 9,
+        "total_workpieces": 5,
+        "crop_shape": [
+          16,
+          16
+        ],
+        "feature_dim": 768,
+        "microbatch_count": 9,
+        "microbatch_sizes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "conversion_count": 9,
+        "crop_resident_peak_bytes": 6144,
+        "crop_resident_peak_mib": 0.005859,
+        "temp_file_peak_bytes": 55296,
+        "temp_file_peak_mib": 0.052734,
+        "temp_file_count": 9,
+        "temp_dir": "/tmp/nv12-train-jrrbqnrl",
+        "elapsed_ms": 6.5359
+      }
+    },
+    "K=4": {
+      "loss_abs_diff": 0.0,
+      "max_weight_abs_diff": 6.938893903907228e-18,
+      "weight_diff_count_gt_threshold": 0,
+      "bias_abs_diff": 1.3877787807814457e-17,
+      "selected_indices_match": true,
+      "selected_api": [
+        0,
+        1,
+        3,
+        6,
+        8
+      ],
+      "selected_torch": [
+        0,
+        1,
+        3,
+        6,
+        8
+      ],
+      "loss_api": 0.6397805881968808,
+      "loss_torch": 0.6397805881968808,
+      "bias_api": 0.06289272189057063,
+      "bias_torch": 0.06289272189057062,
+      "weights_len": 768,
+      "pass": true,
+      "semantic_notes": [],
+      "metrics": {
+        "precision": "float64",
+        "micro_batch_k": 4,
+        "total_crops": 9,
+        "total_workpieces": 5,
+        "crop_shape": [
+          16,
+          16
+        ],
+        "feature_dim": 768,
+        "microbatch_count": 3,
+        "microbatch_sizes": [
+          4,
+          4,
+          1
+        ],
+        "conversion_count": 9,
+        "crop_resident_peak_bytes": 24576,
+        "crop_resident_peak_mib": 0.023438,
+        "temp_file_peak_bytes": 55296,
+        "temp_file_peak_mib": 0.052734,
+        "temp_file_count": 9,
+        "temp_dir": "/tmp/nv12-train-vj1_7ncs",
+        "elapsed_ms": 3.2845
+      }
+    }
+  },
+  "rollback": [
+    {
+      "case": "missing_label",
+      "http_status": 400,
+      "error_code": "LABEL_MISSING",
+      "expected_code": "LABEL_MISSING",
+      "rolled_back": true,
+      "pass": true,
+      "message": "工件 ['WP-D'] 缺少 0/1 标签；按题意整步退回，不产生新参数"
+    },
+    {
+      "case": "no_valid_view",
+      "http_status": 400,
+      "error_code": "NO_VALID_VIEW",
+      "expected_code": "NO_VALID_VIEW",
+      "rolled_back": true,
+      "pass": true,
+      "message": "有标签工件 ['WP-D'] 的全部裁窗均整窗越界（与帧矩形无交集）；按题意整步退回，不转换、不写临时文件、不给新参数"
+    },
+    {
+      "case": "bad_weights",
+      "http_status": 400,
+      "error_code": "WEIGHTS_SHAPE_MISMATCH",
+      "expected_code": "WEIGHTS_SHAPE_MISMATCH",
+      "rolled_back": true,
+      "pass": true,
+      "message": "初始权重长度 765 与展平 RGB 维度 768 (3*H*W=768) 不一致；整步退回"
+    },
+    {
+      "case": "bad_k",
+      "http_status": 400,
+      "error_code": "K_INVALID",
+      "expected_code": "K_INVALID",
+      "rolled_back": true,
+      "pass": true,
+      "message": "微批上限 K 必须 >= 1，收到 0"
+    }
+  ],
+  "elapsed_wall_s": 0.047,
+  "status": "PASS"
+}

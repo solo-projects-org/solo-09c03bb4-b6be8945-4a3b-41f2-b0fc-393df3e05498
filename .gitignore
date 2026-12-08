@@ -10,4 +10,6 @@ build/
 
 # Large one-off smoke artifacts
 reports/api_response.json
+reports/train_api_response*.json
+reports/train_rollback_*.json
 reports/*.log

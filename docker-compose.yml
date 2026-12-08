@@ -10,10 +10,17 @@ services:
     environment:
       - NV12_LIB_PATH=/app/build/libnv12batch.so
       - NV12_MAX_BATCH_BYTES=268435456
+      # Per-request spill directory for the training endpoint's micro-batch
+      # crops (raw float64 vectors; removed when the step finishes).
+      - NV12_TRAIN_TMPDIR=/tmp
     restart: unless-stopped
-    # Callable example against the running service:
+    # Callable examples against the running service:
     #   python examples/call_api.py --base-url http://localhost:8000
     #   bash examples/curl_example.sh
+    #   python examples/train_step_example.py --base-url http://localhost:8000 --k 1
+    #   bash examples/train_curl_example.sh
+    # Or run the stdlib training example inside Compose (train-example profile):
+    #   docker compose --profile train-example run --rm train-example
 
   # One-off native benchmark (fused vs full-frame baseline) on the fixed
   # fixture. Run with:
@@ -36,6 +43,33 @@ services:
       - "20"
       - --iters
       - "200"
+    volumes:
+      - ./reports:/app/reports
+    restart: "no"
+
+  # One-shot callable example for POST /v1/train/step. Uses the same API image
+  # (the example is standard-library only) and talks to the api service over
+  # the Compose network. The deterministic sample is baked into
+  # fixtures/train_sample_request.json (K=4 -> micro-batch sizes [4,4,1]);
+  # override K via the command below, e.g. append:
+  #   docker compose --profile train-example run --rm train-example \
+  #       python examples/train_step_example.py --base-url http://api:8000 --k 1
+  train-example:
+    image: nv12-batch-crops:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["train-example"]
+    container_name: nv12-train-example
+    depends_on:
+      - api
+    command:
+      - python
+      - examples/train_step_example.py
+      - --base-url
+      - http://api:8000
+      - --k
+      - "1"
     volumes:
       - ./reports:/app/reports
     restart: "no"

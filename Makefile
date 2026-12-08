@@ -6,6 +6,9 @@
 #   make fixture    # (re)generate deterministic fixtures/
 #   make bench       # build + run native parity/timing/memory benchmark
 #   make test        # run pytest (use PYTHON=/path/to/python to pick an env)
+#   make train-fixture  # regenerate fixtures/train_sample_request.json (K=4)
+#   make train-parity   # PyTorch CPU full-batch parity for /v1/train/step
+#                       # (needs torch; see requirements-train-verify.txt)
 #   make selftest    # full local self-test: lib + fixture + bench + pytest
 #   make run         # start uvicorn on 0.0.0.0:8000
 #   make clean
@@ -19,10 +22,11 @@ LIB := $(BUILD)/libnv12batch.so
 BENCH := $(BUILD)/nv12_bench
 MANIFEST := fixtures/bench_manifest.tsv
 REPORT := reports/benchmark_report.json
+TRAIN_REPORT := reports/train_parity_report.json
 WARMUP ?= 20
 ITERS ?= 200
 
-.PHONY: all lib bench-bin fixture bench test run selftest clean
+.PHONY: all lib bench-bin fixture bench test train-fixture train-parity selftest run clean
 
 all: lib bench-bin fixture
 
@@ -48,6 +52,12 @@ bench: $(BENCH) fixture
 
 test: lib fixture
 	PYTHONPATH=. $(PYTHON) -m pytest tests -q
+
+train-fixture:
+	$(PYTHON) tools/train_sample.py --k 4 --out fixtures/train_sample_request.json
+
+train-parity: train-fixture
+	PYTHONPATH=. $(PYTHON) tools/verify_train_parity.py --report $(TRAIN_REPORT)
 
 run: lib fixture
 	PYTHONPATH=. NV12_LIB_PATH=$(CURDIR)/$(LIB) $(PYTHON) -m uvicorn app.main:app \

@@ -29,7 +29,17 @@ class BatchRejected(Exception):
         self.status_code = status_code
 
 
-def _validate_and_prepare(req: BatchRequest) -> tuple[list[PlaneFrame], list[tuple]]:
+def validate_frames_crops(
+    req: BatchRequest,
+) -> tuple[list[PlaneFrame], list[tuple[int, int, int, int, int]], int, int]:
+    """Run every frame/crop semantic check shared by the convert and train
+    endpoints.
+
+    Returns ``(frames, crop_refs, crop_width, crop_height)`` where each
+    ``crop_ref`` is ``(frame_index, x, y, width, height)`` in request order.
+    The output-tensor byte cap is intentionally *not* applied here: the
+    training endpoint bounds resident pixels by its micro-batch K instead.
+    """
     frame_ids = [f.frame_id for f in req.frames]
     if len(set(frame_ids)) != len(frame_ids):
         dupes = sorted({fid for fid in frame_ids if frame_ids.count(fid) > 1})
@@ -117,6 +127,12 @@ def _validate_and_prepare(req: BatchRequest) -> tuple[list[PlaneFrame], list[tup
                  "crop_index": k},
             )
         crop_refs.append((index_by_id[c.frame_id], c.x, c.y, c.width, c.height))
+
+    return frames, crop_refs, crop_w, crop_h
+
+
+def _validate_and_prepare(req: BatchRequest) -> tuple[list[PlaneFrame], list[tuple]]:
+    frames, crop_refs, crop_w, crop_h = validate_frames_crops(req)
 
     tensor_bytes = len(req.crops) * 3 * crop_h * crop_w * 4
     if tensor_bytes > MAX_TENSOR_BYTES:
